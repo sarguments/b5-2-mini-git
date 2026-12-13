@@ -1,4 +1,4 @@
-"""Check the dependency and sort constraints without executing the program."""
+"""프로그램을 실행하지 않고 의존성과 정렬 제약을 검사한다."""
 
 import ast
 import unittest

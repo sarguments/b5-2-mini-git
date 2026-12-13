@@ -1,4 +1,4 @@
-"""Exercise the real entry point with no access to internal state."""
+"""내부 상태를 참조하지 않고 실제 진입점의 입출력만 확인한다."""
 
 import re
 import subprocess

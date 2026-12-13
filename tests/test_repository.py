@@ -1,4 +1,4 @@
-"""Domain contracts including cases that cannot arise via one-author commands."""
+"""저장소 동작을 확인한다. 작성자가 한 명인 명령행에서는 만들 수 없는 사례도 검사한다."""
 
 import unittest
 from datetime import datetime, timezone
