@@ -14,7 +14,7 @@ def format_commits(records, empty="No commits"):
     ) or empty
 
 
-def execute(repo, command, args):
+def execute(repo, command, args, *, quoted_keyword=False):
     """초기화 이후의 명령을 처리하고 한 번에 출력할 결과를 돌려준다"""
     if command == "log":
         if not args:
@@ -42,7 +42,9 @@ def execute(repo, command, args):
     if command == "ancestors":
         return format_commits(repo.ancestors(arg), "No ancestors")
     if command == "search":
-        if arg.startswith("--author="):
+        if quoted_keyword:
+            matches = repo.search(arg)
+        elif arg.startswith("--author="):
             name = arg.removeprefix("--author=")
             if not name.strip():
                 raise ValueError("Invalid args")
@@ -92,7 +94,11 @@ def main():
             elif repo is None:
                 print("Not initialized")
             else:
-                print(execute(repo, command, args))
+                # shlex.split은 "--author=Bob"과 --author="Bob"을 같은 문자열로 바꾼다.
+                # 메시지 검색과 작성자 검색을 구분하려고 원래 인자가 따옴표로 시작했는지 확인한다.
+                parts = line.split(maxsplit=1)
+                quoted = command == "search" and len(parts) == 2 and parts[1][0] in ("'", '"')
+                print(execute(repo, command, args, quoted_keyword=quoted))
         except ValueError as error:
             print(error)
 

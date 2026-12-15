@@ -79,6 +79,18 @@ class CLITests(unittest.TestCase):
         self.assertEqual(out[7], "Found 0 commits.")
         self.assertEqual(out[8], "Found 0 commits.")
 
+    def test_quoted_options_are_literal_search_terms(self):
+        out = self.run_cli(
+            "init Alice", 'commit "fix --debug flag"', "commit --author=Bob",
+            'SEARCH "--debug"', "search '--debug flag'", 'search "--author=Bob"',
+            'search --author="Bob"', "search --debug", "quit",
+        )
+        self.assertEqual(hashes(out[3]), ["000001"])
+        self.assertEqual(hashes(out[4]), ["000001"])
+        self.assertEqual(hashes(out[5]), ["000002"])
+        self.assertEqual(out[6], "Found 0 commits.")
+        self.assertEqual(out[7], "Invalid args")
+
     def test_bad_inputs_do_not_mutate_session(self):
         bad = [
             "branch", "commit", 'commit ""', 'commit "   "', 'COMMIT "open',

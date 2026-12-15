@@ -27,6 +27,7 @@ def merge_sort(items, key):
     result = []
     i = j = 0
     while i < len(left) and j < len(right):
+        # 왼쪽 절반이 원래 앞에 있었다. 같은 작성자끼리도 커밋 생성 순서를 유지하려고 동률이면 왼쪽을 뽑는다.
         if key(left[i]) <= key(right[j]):
             result.append(left[i])
             i += 1
@@ -49,6 +50,7 @@ class InvertedIndex:
     def add(self, commit):
         """같은 커밋에서 여러 번 등장한 단어는 한 번만 등록한다"""
         self.authors.setdefault(commit.author, []).append(commit.hash)
+        # 역색인은 단어에서 커밋을 찾는다. "login LOGIN"도 소문자로 바꾼 뒤 중복을 없애 ID를 한 번만 넣는다.
         for token in set(commit.message.lower().split()):
             self.keywords.setdefault(token, []).append(commit.hash)
 
@@ -133,6 +135,7 @@ class Repository:
     def ancestors(self, start):
         """반복 DFS로 부모 방향만 탐색한다. 시작점과 중복 조상은 제외한다"""
         self._require(start)
+        # 깊이 우선 탐색(DFS)은 부모만 스택에 넣어 출발 커밋과 다른 브랜치의 자식을 제외한다.
         stack = list(self.commits[start].parents)
         seen = set()
         result = []
@@ -154,6 +157,7 @@ class Repository:
         self._require(start)
         self._require(end)
         distance = {end: 0}
+        # 너비 우선 탐색(BFS)은 가까운 이웃부터 방문한다. 목적지에서 시작하면 각 지점의 남은 거리를 얻는다.
         queue = deque([end])
         while queue and start not in distance:
             uid = queue.popleft()
@@ -169,6 +173,7 @@ class Repository:
             uid = route[-1]
             best = None
             for neighbor in self._neighbors(uid):
+                # 한 걸음으로 남은 거리가 1 줄어야 최단 경로다. 후보가 여럿이면 가장 작은 해시를 고른다.
                 if distance.get(neighbor) == distance[uid] - 1:
                     if best is None or neighbor < best:
                         best = neighbor
