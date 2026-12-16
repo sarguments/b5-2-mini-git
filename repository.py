@@ -135,36 +135,45 @@ class Repository:
     def ancestors(self, start):
         """반복 DFS로 부모 방향만 탐색한다. 시작점과 중복 조상은 제외한다"""
         self._require(start)
-        # 깊이 우선 탐색(DFS)은 부모만 스택에 넣어 출발 커밋과 다른 브랜치의 자식을 제외한다.
-        stack = list(self.commits[start].parents)
-        seen = set()
-        result = []
-        while stack:
-            uid = stack.pop()
-            if uid not in seen:
-                seen.add(uid)
-                result.append(self.commits[uid])
-                stack.extend(self.commits[uid].parents)
-        return result
+        # 깊이 우선 탐색(DFS)은 부모만 따라가므로 출발 커밋과 다른 브랜치의 자식이 빠진다
+        walk = self._traverse(self.commits[start].parents, self._parents, breadth_first=False)
+        return [self.commits[uid] for uid, _ in walk]
+
+    def _parents(self, uid):
+        """조상 탐색의 이웃은 부모뿐이다"""
+        return self.commits[uid].parents
 
     def _neighbors(self, uid):
         """경로를 찾을 때만 부모와 자식을 모두 이웃으로 취급한다"""
         yield from self.commits[uid].parents
         yield from self.children[uid]
 
+    def _traverse(self, starts, neighbors, *, breadth_first):
+        """ANCESTORS와 PATH가 함께 쓰는 순회. 닿는 커밋을 한 번씩 (해시, 걸음 수)로 내놓는다
+
+        너비 우선은 앞에서 꺼내 가까운 커밋부터, 깊이 우선은 뒤에서 꺼내 마지막에 넣은 커밋부터 따라간다.
+        꺼낼 때 방문을 표시하므로 같은 커밋이 여러 번 들어와도 처음 꺼낸 한 번만 나온다
+        """
+        pending = deque((uid, 0) for uid in starts)
+        seen = set()
+        while pending:
+            uid, steps = pending.popleft() if breadth_first else pending.pop()
+            if uid in seen:
+                continue
+            seen.add(uid)
+            yield uid, steps
+            pending.extend((nxt, steps + 1) for nxt in neighbors(uid) if nxt not in seen)
+
     def path(self, start, end):
         """도착점부터 BFS 거리를 구한 뒤, 최단 경로 중 사전순 첫 경로를 복원한다"""
         self._require(start)
         self._require(end)
-        distance = {end: 0}
-        # 너비 우선 탐색(BFS)은 가까운 이웃부터 방문한다. 목적지에서 시작하면 각 지점의 남은 거리를 얻는다.
-        queue = deque([end])
-        while queue and start not in distance:
-            uid = queue.popleft()
-            for neighbor in self._neighbors(uid):
-                if neighbor not in distance:
-                    distance[neighbor] = distance[uid] + 1
-                    queue.append(neighbor)
+        # 너비 우선 탐색(BFS)은 가까운 커밋부터 꺼낸다. 목적지에서 시작하면 각 지점의 남은 거리를 얻는다
+        distance = {}
+        for uid, steps in self._traverse([end], self._neighbors, breadth_first=True):
+            distance[uid] = steps
+            if uid == start:
+                break
 
         if start not in distance:
             return []
