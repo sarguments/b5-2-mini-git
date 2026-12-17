@@ -104,10 +104,23 @@ class Repository:
         return node
 
     def log(self, sort_by=None):
-        """기본 로그는 커밋 생성 순서라 부모가 자식보다 먼저 나온다. 옵션으로 날짜나 작성자순을 선택할 수 있다"""
-        records = list(self.commits.values())
+        """기본 로그는 부모가 모두 나온 커밋만 다음에 내보내므로 부모가 자식보다 먼저 나온다. 옵션으로 날짜나 작성자순을 선택할 수 있다"""
         if sort_by is None:
-            return records
+            # 커밋마다 아직 나오지 않은 부모 수를 센다. 부모가 없는 커밋부터 출발한다
+            waiting = {uid: len(node.parents) for uid, node in self.commits.items()}
+            roots = [uid for uid, count in waiting.items() if count == 0]
+
+            def ready_children(uid):
+                """이 커밋이 나오면서 부모가 모두 나온 자식만 돌려준다"""
+                for child in self.children[uid]:
+                    waiting[child] -= 1
+                    if waiting[child] == 0:
+                        yield child
+
+            walk = self._traverse(roots, ready_children, breadth_first=True)
+            return [self.commits[uid] for uid, _ in walk]
+        # 만든 순서대로 넘겨야 키가 같은 커밋끼리 그 순서가 남는다
+        records = list(self.commits.values())
         if sort_by == "date":
             return merge_sort(records, key=lambda node: node.timestamp)
         if sort_by == "author":
@@ -149,7 +162,7 @@ class Repository:
         yield from self.children[uid]
 
     def _traverse(self, starts, neighbors, *, breadth_first):
-        """ANCESTORS와 PATH가 함께 쓰는 순회. 닿는 커밋을 한 번씩 (해시, 걸음 수)로 내놓는다
+        """LOG, ANCESTORS, PATH가 함께 쓰는 순회. 닿는 커밋을 한 번씩 (해시, 걸음 수)로 내놓는다
 
         너비 우선은 앞에서 꺼내 가까운 커밋부터, 깊이 우선은 뒤에서 꺼내 마지막에 넣은 커밋부터 따라간다.
         꺼낼 때 방문을 표시하므로 같은 커밋이 여러 번 들어와도 처음 꺼낸 한 번만 나온다

@@ -38,6 +38,27 @@ class RepositoryTests(unittest.TestCase):
         self.assertCountEqual(ids(repo.ancestors(end)), [join.hash, right, left, root])
         self.assertEqual(ids(repo.log()), [root, left, right, join.hash, end])
 
+    def test_log_waits_for_parents_through_shared_traversal(self):
+        repo = Repository("A")
+        root = repo.commit("root").hash
+        repo.branch("side")
+        second = repo.commit("second").hash
+        third = repo.commit("third").hash
+        repo.switch("side")
+        side = repo.commit("side").hash
+        join = repo.commit("join", extra_parents=(third,)).hash
+        walked = []
+        original = repo._traverse
+
+        def spy(*args, **kwargs):
+            walked.append(kwargs["breadth_first"])
+            return original(*args, **kwargs)
+
+        repo._traverse = spy
+        self.assertEqual(ids(repo.log()), [root, second, side, third, join])
+        self.assertEqual(walked, [True])
+        self.assertEqual(ids(repo.log("author")), [root, second, third, side, join])
+
     def test_shorter_route_beats_smaller_neighbor(self):
         repo = Repository("A")
         root = repo.commit("root").hash
